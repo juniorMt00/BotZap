@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BotZap - Vídeos para WhatsApp</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b0a;color:white;font-family:Arial,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px}
+.container{width:100%;max-width:480px;text-align:center}
+.logo{font-size:42px;font-weight:900;color:#21e879}
+.logo span{color:white}
+.subtitle{color:#a6b4ac;margin:12px 0 30px}
+.card{background:#111a15;border:1px solid #263c2e;border-radius:20px;padding:25px}
+.upload{border:2px dashed #287d4c;border-radius:15px;padding:30px 15px;margin-bottom:20px;cursor:pointer}
+.upload strong{display:block;color:#35ee88;font-size:19px}
+input{display:none}
+button{width:100%;padding:16px;border:0;border-radius:12px;background:#20e879;color:#06140b;font-size:16px;font-weight:bold;cursor:pointer;margin-top:10px}
+button:disabled{opacity:.5}
+video{width:100%;margin-top:20px;border-radius:12px}
+#status{color:#a6b4ac;margin-top:18px;word-break:break-word}
+.note{font-size:12px;color:#83938a;margin-top:20px}
+a{color:#35ee88}
+</style>
+</head>
+<body>
+<main class="container">
+<div class="logo">BOT<span>ZAP</span></div>
+<p class="subtitle">Seus vídeos prontos para compartilhar no WhatsApp.</p>
+<section class="card">
+<div class="upload" onclick="document.getElementById('video').click()">
+<strong>＋ Escolher vídeo</strong>
+<p id="filename">Toque aqui para selecionar um vídeo</p>
+<small>Máximo de 50 MB e 30 segundos</small>
+</div>
+<input id="video" type="file" accept="video/*">
+<button id="convert">CRIAR MEU VÍDEO</button>
+<p id="status">Escolha um vídeo para começar.</p>
+<div id="result" hidden>
+<video id="preview" controls></video>
+<a id="download" download="botzap.mp4">Baixar vídeo convertido</a>
+<button id="share">COMPARTILHAR</button>
+</div>
+</section>
+<p class="note">BotZap • Simples, rápido e gratuito.</p>
+</main>
+<script>
+const input=document.getElementById("video");
+const button=document.getElementById("convert");
+const status=document.getElementById("status");
+const result=document.getElementById("result");
+let selected=null;
+input.addEventListener("change",()=>{
+selected=input.files[0];result.hidden=true;
+if(!selected)return;
+if(selected.size>50*1024*1024){status.textContent="O vídeo ultrapassa o limite de 50 MB.";selected=null;return;}
+document.getElementById("filename").textContent=selected.name;
+status.textContent="Vídeo selecionado. Pronto para converter.";
+});
+button.addEventListener("click",async()=>{
+if(!selected){status.textContent="Escolha um vídeo primeiro.";return;}
+button.disabled=true;status.textContent="Verificando e convertendo seu vídeo...";
+try{
+const data=new FormData();data.append("video",selected);
+const response=await fetch("/api/create",{method:"POST",body:data});
+const json=await response.json();
+if(!response.ok)throw new Error(json.error||"Erro na conversão.");
+document.getElementById("preview").src=json.url;
+document.getElementById("download").href=json.url;
+result.hidden=false;status.textContent="Seu vídeo está pronto!";
+}catch(error){status.textContent=error.message;}
+finally{button.disabled=false;}
+});
+document.getElementById("share").addEventListener("click",async()=>{
+try{
+const url=document.getElementById("preview").src;
+const response=await fetch(url);const blob=await response.blob();
+const file=new File([blob],"botzap.mp4",{type:"video/mp4"});
+if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Vídeo BotZap"});}
+else{document.getElementById("download").click();status.textContent="Vídeo baixado. Agora compartilhe pelo WhatsApp.";}
+}catch(error){status.textContent="Use o botão de baixar para compartilhar seu vídeo.";}
+});
+</script>
+</body>
+</html>
